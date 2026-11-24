@@ -13,6 +13,10 @@ test('importa titulares y teléfonos del Excel sin convertirlos en confirmacione
   assert.equal(filas[0].telefono,'528112345678');assert(filas[0].titular);
   assert(!('confirmado' in filas[0]));assert(!('mesa' in filas[0]));
   assert.equal(normalizarTelefono('12345'),null);
+  s.getCell('A2').value=null;
+  const sinId=await leerDirectorioExcel(await libro.xlsx.writeBuffer());
+  assert.match(sinId[0].fuenteId,/^sin-id-/);
+  assert.equal(sinId[0].nombre,'Ana Ramírez');
 });
 
 test('solo prepara mensajes para líderes con coincidencia única, teléfono y mesa',()=>{
