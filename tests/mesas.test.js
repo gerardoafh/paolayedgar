@@ -5,12 +5,15 @@ import { validarConfirmacion } from '../lib/confirmaciones.js';
 function grupo(id, cantidad, relacion, mesa = null) {
   return Array.from({ length: cantidad }, (_, i) => ({ id: `${id}-${i}`, confirmacion_id: id, nombre: `Invitado ${id} ${i}`, posicion: i, relacion, mesa, fecha_confirmacion: '2026-10-19', integrantes: [] }));
 }
-test('configura 2 imperiales de 16, 11 mesas de 8 y 8 de 10: 200 lugares', () => {
-  assert.equal(CONFIG_MESAS.length, 21);
-  assert.equal(CONFIG_MESAS.filter(m => m.capacidad === 16).length, 2);
-  assert.equal(CONFIG_MESAS.filter(m => m.capacidad === 8).length, 11);
-  assert.equal(CONFIG_MESAS.filter(m => m.capacidad === 10).length, 8);
-  assert.equal(CONFIG_MESAS.reduce((s, m) => s + m.capacidad, 0), 200);
+test('el plano oficial suma 22 mesas y 226 lugares sin reducir cupos previos', () => {
+  assert.equal(CONFIG_MESAS.length, 22);
+  for (const [c,n] of [[16,3],[8,6],[9,2],[11,2],[10,9]]) assert.equal(CONFIG_MESAS.filter(m=>m.capacidad===c).length,n);
+  assert.equal(CONFIG_MESAS.reduce((s, m) => s + m.capacidad, 0), 226);
+  for(const m of CONFIG_MESAS.filter(m=>m.numero<=21)) assert(m.capacidad >= (m.numero<3?16:m.numero<=13?8:10));
+  const familia=grupo('imperial',16,'Amigos de ambos');
+  const plan=planificarMesas(aplicarCambioMesa(familia,{id:familia[0].id,mesa:22,grupo:true}));
+  assert.equal(plan.mesas[21].ocupados,16);
+  assert.equal(plan.mesas[21].reservados,0);
 });
 test('reserva a cada pareja de papás en su imperial y reconoce acentos', () => {
   const plan = planificarMesas(PADRES.map((p, i) => ({ id: `${i}`, nombre: p.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), confirmacion_id: 'padres', relacion: 'Familiares de ambos' })));
@@ -29,15 +32,15 @@ test('mantiene hermanos, parejas e hijos juntos por lado y desborda sin exceder 
   assert(plan.mesas.every(m => m.ocupados + m.reservados <= m.capacidad));
 });
 test('no mezcla lados, conserva mesas previas y no asigna grupos que no caben', () => {
-  const plan = planificarMesas([...grupo('a', 6, 'Familiares de la novia', 14), ...grupo('b', 3, 'Familiares del novio'), ...grupo('grande', 11, 'Amigos de la novia')]);
+  const plan = planificarMesas([...grupo('a', 6, 'Familiares de la novia', 14), ...grupo('b', 3, 'Familiares del novio'), ...grupo('grande', 17, 'Amigos de la novia')]);
   assert(plan.asignaciones.filter(p => p.id.startsWith('a-')).every(p => p.mesa === 14));
   assert.notEqual(plan.asignaciones.find(p => p.id === 'b-0').mesa, 14);
-  assert.equal(plan.pendientes.length, 11);
+  assert.equal(plan.pendientes.length, 17);
 });
 test('con sobrecupo jamás crea mesas extra ni supera capacidades', () => {
   const entradas = Array.from({ length: 40 }, (_, i) => grupo(`familia${i}`, 8, 'Familiares de la novia')).flat();
   const plan = planificarMesas(entradas);
-  assert.equal(plan.mesas.length, 21);
+  assert.equal(plan.mesas.length, 22);
   assert(plan.mesas.every(m => m.ocupados + m.reservados <= m.capacidad));
   assert(plan.pendientes.length > 0);
 });
@@ -67,7 +70,7 @@ test('mueve una persona o toda su familia y conserva los cambios al recibir conf
 test('rechaza sobrecupo, mesas inexistentes y pases retirados antes de guardar', () => {
   const pases = [...grupo('llena', 8, 'Amigos de la novia', 3), ...grupo('familia', 3, 'Amigos de la novia', 4)];
   assert.throws(() => aplicarCambioMesa(pases, { id: 'familia-0', mesa: 3, grupo: true }), /0 lugares libres/);
-  assert.throws(() => aplicarCambioMesa(pases, { id: 'familia-0', mesa: 22, grupo: false }), /mesa válida/);
+  assert.throws(() => aplicarCambioMesa(pases, { id: 'familia-0', mesa: 23, grupo: false }), /mesa válida/);
   assert.throws(() => aplicarCambioMesa(pases, { id: 'retirado', mesa: 4, grupo: false }), /no está activo/);
   assert.equal(pases[8].mesa_manual, undefined);
 });

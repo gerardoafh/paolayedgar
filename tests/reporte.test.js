@@ -17,7 +17,7 @@ test('el Excel incluye solo confirmados activos, mesas, llegadas y ningún token
   assert.equal(sheet.getCell('E2').value, 'Manual');
   assert.equal(sheet.getCell('H2').value, 'Sí');
   assert(!JSON.stringify(sheet.model).includes(persona.token));
-  assert.equal(libro.getWorksheet('Mesas').getCell('B23').value, 200);
+  assert.equal(libro.getWorksheet('Mesas').getCell('B24').value, 226);
 });
 
 test('exporta los papás reservados, y los movimientos se presentan primero con el principal', async () => {
@@ -45,5 +45,5 @@ test('un reporte vacío abre correctamente y mantiene los encabezados', async ()
   const libro = new ExcelJS.Workbook();
   await libro.xlsx.load(await crearReporteConfirmados([], planificarMesas([])));
   assert.equal(libro.getWorksheet('Confirmados').rowCount, 1);
-  assert.equal(libro.getWorksheet('Mesas').rowCount, 25);
+  assert.equal(libro.getWorksheet('Mesas').rowCount, 26);
 });

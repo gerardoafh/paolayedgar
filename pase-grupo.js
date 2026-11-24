@@ -5,7 +5,7 @@ const cargarImagen = src => new Promise((resolve, reject) => {
   imagen.onerror = () => reject(new Error('No pudimos cargar la imagen del pase. Recarga la página.'));
   imagen.src = src;
 });
-const etiquetaMesa = mesa => mesa == null ? 'Por asignar' : mesa <= 2 ? 'Imperial ' + mesa : 'Mesa ' + mesa;
+const etiquetaMesa = mesa => mesa == null ? 'Por asignar' : mesa <= 2 ? 'Imperial ' + mesa : mesa === 22 ? 'Imperial 3 (22)' : 'Mesa ' + mesa;
 const cantidad = n => n + (n === 1 ? ' persona' : ' personas');
 
 async function dibujar(pase) {

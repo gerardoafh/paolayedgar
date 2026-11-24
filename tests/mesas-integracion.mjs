@@ -28,7 +28,7 @@ try {
   await confirmar(['Familiar del novio uno', 'Familiar del novio dos'], 'Familiares del novio');
   await confirmar(['Irma Hernández Guadarrama', 'Gerardo Flores Santos'], 'Familiares de la novia');
   let plan = await actualizarMesas(sql);
-  assert.equal(plan.capacidad, 200);
+  assert.equal(plan.capacidad, 226);
   assert.equal(plan.mesas[0].ocupados, 5);
   assert.equal(plan.mesas[0].reservados, 0);
   assert.equal(plan.mesas[1].reservados, 2);

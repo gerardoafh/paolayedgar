@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { autorizarRecepcion, extraerToken, prepararRecepcion, validarEntrada, resumenEntradas, listarLlegadas, listarPasesParaReenvio, cambiarEstadoPase } from '../lib/recepcion.js';
-import { actualizarMesas, etiquetaMesa, leerPasesMesas, prepararMesas, previsualizarCambioMesa } from '../lib/mesas.js';
+import { actualizarMesas, CONFIG_MESAS, etiquetaMesa, leerPasesMesas, prepararMesas, previsualizarCambioMesa } from '../lib/mesas.js';
 import { crearReporteConfirmados } from '../lib/reporte-confirmados.js';
 import { consultarGrupo, dominioPases, extraerTokenGrupo } from '../lib/pases.js';
 
@@ -18,7 +18,7 @@ export default async function handler(req, res) {
   if (!['resumen', 'llegadas', 'mesas', 'pases', 'reporte', 'reporte-mesas-pdf', 'cambiar-mesa', 'previsualizar-mesa', 'retirar', 'restaurar', 'consultar', 'registrar'].includes(body?.accion)) return res.status(400).json({ error: 'Acción inválida.' });
   const mueveMesa = ['cambiar-mesa', 'previsualizar-mesa'].includes(body.accion);
   if ((mueveMesa || ['retirar', 'restaurar'].includes(body.accion)) && (typeof body.id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.id))) return res.status(400).json({ error: 'Identificador inválido.' });
-  if (mueveMesa && (!Number.isInteger(body.mesa) || body.mesa < 1 || body.mesa > 21 || typeof body.grupo !== 'boolean')) return res.status(400).json({ error: 'Revisa la mesa y las personas que deseas mover.' });
+  if (mueveMesa && (!Number.isInteger(body.mesa) || !CONFIG_MESAS.some(m=>m.numero===body.mesa) || typeof body.grupo !== 'boolean')) return res.status(400).json({ error: 'Revisa la mesa y las personas que deseas mover.' });
   if (body.accion === 'cambiar-mesa' && (typeof body.huella !== 'string' || !/^[a-f0-9]{64}$/.test(body.huella))) return res.status(400).json({ error: 'Revisa la vista previa antes de guardar el cambio de mesa.' });
   const connection = process.env.DATABASE_URL || process.env.POSTGRES_URL;
   if (!connection) return res.status(503).json({ error: 'No se pudo conectar. Intenta nuevamente.' });
