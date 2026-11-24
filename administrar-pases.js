@@ -1,6 +1,7 @@
 import { enlaceWhatsApp, enlacePaseGrupo, whatsappPaseGrupo } from './lib/reenvio.js';
 import { agruparConfirmados, coincideRelacion, opcionesMovimiento, sugerirMovimientos } from './lib/vista-mesas.js';
 import { iniciarPlanoSalon } from './lib/plano-salon.js';
+import { iniciarPanelEnvios } from './lib/panel-envios.js';
 const $ = id => document.getElementById(id);
 let clave = '', pases = [], mesas = [], ocupado = false;
 const normalizar = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -15,6 +16,7 @@ const nombreMesa = numero => mesas.find(m => m.numero === numero)?.texto || 'Sin
 const numeroPersonas = n => `${n} ${n === 1 ? 'persona' : 'personas'}`;
 const filtroRelacion = pase => coincideRelacion(pase.relacion, $('filtro-relacion').value);
 const planoSalon = iniciarPlanoSalon({ raiz: $('plano-salon'), obtenerPases: () => pases, obtenerMesas: () => mesas, coincideFiltro: filtroRelacion, mover: abrirMovimiento });
+const panelEnvios = iniciarPanelEnvios({raiz:$('contenido-envios'),obtenerClave:()=>clave});
 const link = (text, url, secondary = false) => {
   const a = document.createElement('a'); a.className = 'btn' + (secondary ? ' secundario' : '');
   a.textContent = text; a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a;
@@ -28,6 +30,7 @@ function salir() {
   personaMovimiento = movimientoRevisado = null;
   $('estado-mesas-pdf').textContent = '';
   planoSalon.limpiar();
+  panelEnvios.limpiar(); $('envios-lote').open = false;
 }
 function limpiarSimulacion() {
   movimientoRevisado = null;
@@ -297,6 +300,7 @@ $('descargar-mesas-pdf').addEventListener('click', () => descargarReporte({
 $('buscar-pases').addEventListener('input', render);
 $('filtro-mesas').addEventListener('change', renderAcomodo);
 $('filtro-relacion').addEventListener('change', () => { renderAcomodo(); render(); });
+$('envios-lote').addEventListener('toggle', () => { if($('envios-lote').open && clave) panelEnvios.cargar(); });
 $('grupo-movimiento').addEventListener('change', () => opcionesDestino($('destino-movimiento').value));
 $('destino-movimiento').addEventListener('change', limpiarSimulacion);
 $('form-movimiento').addEventListener('submit', simularMovimiento);
