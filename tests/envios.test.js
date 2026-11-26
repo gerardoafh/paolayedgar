@@ -3,6 +3,19 @@ import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import { crearColaEnvios, leerDirectorioExcel, normalizarTelefono } from '../lib/envios.js';
 
+test('importa teléfonos de confirmados por ID de grupo y preserva contactos de acompañantes',async()=>{
+  const libro=new ExcelJS.Workbook(),s=libro.addWorksheet('Confirmados');
+  s.addRow(['Nombre completo','Grupo de confirmación','Relación con los novios','Mesa','Acomodo','Código del pase','Persona principal','Rol en el grupo','Telefono']);
+  const id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  s.addRow(['Ana',id,'Familia','Mesa 01','Manual','12345678','Ana','Principal','']);
+  s.addRow(['Luis',id,'Familia','Mesa 01','Manual','87654321','Ana','Acompañante','+1 469 775 5827']);
+  let filas=await leerDirectorioExcel(await libro.xlsx.writeBuffer());
+  assert.equal(filas.length,1);assert.equal(filas[0].grupoId,id);assert.equal(filas[0].nombre,'Luis');assert.equal(filas[0].telefono,'14697755827');
+  s.getCell('I2').value='81 1234 5678';
+  await assert.rejects(async()=>leerDirectorioExcel(await libro.xlsx.writeBuffer()),/teléfonos diferentes/);
+  s.getCell('I2').value='14697755827';filas=await leerDirectorioExcel(await libro.xlsx.writeBuffer());assert.equal(filas[0].nombre,'Ana');
+});
+
 test('importa titulares y teléfonos del Excel sin convertirlos en confirmaciones',async()=>{
   const libro=new ExcelJS.Workbook(),s=libro.addWorksheet('Invitados');
   s.getCell('B1').value='Nombre completo';

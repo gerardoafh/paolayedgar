@@ -31,5 +31,5 @@ export default async function handler(req,res) {
       if(!rows.length)return res.status(404).json({error:'No encontramos ese contacto o grupo activo.'});
     }
     return res.json({ok:true,...await leerEnvios(sql)});
-  }catch{console.error('No se pudo preparar el directorio de envíos.');return res.status(503).json({error:'No pudimos preparar los envíos. Intenta nuevamente.'});}
+  }catch(error){console.error('No se pudo preparar el directorio de envíos.');return res.status(error.status||503).json({error:error.status?error.message:'No pudimos preparar los envíos. Intenta nuevamente.'});}
 }
