@@ -70,7 +70,7 @@ export default async function handler(req, res) {
         mesa: pase.mesa, mesaManual: Boolean(pase.mesa_manual), mesaTexto: etiquetaMesa(pase.mesa, configuracion), fechaEntrada: pase.fecha_entrada,
         url: 'https://paola-edgar.vercel.app/pase#' + pase.token
       })), mesas: plan.mesas.map(m => ({ numero: m.numero, capacidad: m.capacidad, disponibles: m.disponibles, texto: etiquetaMesa(m.numero, configuracion),
-        categoria: m.categoria, reservas: m.invitados.filter(p => p.reservado).map(p => p.nombre) })) });
+        categoria: m.categoria, grupoPlano: m.grupoPlano, reservas: m.invitados.filter(p => p.reservado).map(p => p.nombre) })) });
     }
     const mesas = { mesas: plan.mesas.map(m=>({...m,texto:etiquetaMesa(m.numero,configuracion)})), pendientes: plan.pendientes, capacidad: plan.capacidad };
     if (['resumen', 'llegadas', 'mesas'].includes(body.accion)) {

@@ -76,3 +76,31 @@
 .damas-salon{left:68%;top:97%;width:32%;height:3%}
 @media(max-width:900px){.layout-salon{grid-template-columns:minmax(0,1fr) 240px}.lienzo-salon{padding:7px}.mesa-salon{font-size:12px}}
 @media(max-width:690px){.layout-salon{grid-template-columns:1fr}.lateral-salon{order:-1}.grupos-plano{max-height:240px}.lienzo-salon{padding:8px}.mesa-salon{font-size:13px}}
+
+/* Posiciones y colores del plano oficial de la pareja. */
+.dibujo-salon{min-width:720px;aspect-ratio:1262 / 1246;border:0;border-radius:0;background:#fff;color:#17222a}
+.dibujo-salon::before{content:"";position:absolute;left:9.5%;top:7%;width:77.5%;height:79%;border:2px solid #596268;border-top:0;pointer-events:none}
+.pista-salon{left:38.8%;top:37.7%;width:21.5%;height:46.3%;background:#e0d0f3;border:2px solid #857299;color:#30253c;font:600 12px Arial,sans-serif}
+.lobby-salon{left:70.5%;top:34.4%;width:16.7%;height:19.2%;background:#f9dfb7;border:2px solid #a18a67;color:#463723;font:600 12px Arial,sans-serif}
+.escenario-salon{left:41.8%;top:1.2%;width:16%;height:5%;background:#164482;color:white;font:600 11px Arial,sans-serif;border:2px solid #233650}
+.entrada-salon{left:21%;top:8%;font:10px Arial,sans-serif}
+.cabina-salon{left:65%;top:12.7%;width:7.2%;height:8.8%;background:#b8d0dc}
+.trasfondos-salon{left:65%;top:23.8%;width:7.2%;height:9.2%;background:#b8d0dc}
+.postres-salon{left:71.8%;top:56.7%;width:13%;height:7.5%;background:#f5c2bf}
+.infantil-salon{left:2%;top:1.1%;width:9.7%;height:6%;background:#ffe9a2}
+.foro-salon{left:36%;top:92%;width:28%;height:5%;background:#e0d0f3}
+.caballeros-salon{left:9.7%;top:91.2%;width:26.2%;height:5.8%;background:#b3dff4}
+.damas-salon{left:64%;top:91.2%;width:26%;height:5.8%;background:#f5c2d1}
+.cabina-salon,.trasfondos-salon,.postres-salon,.infantil-salon,.foro-salon,.caballeros-salon,.damas-salon{font:600 10px Arial,sans-serif;color:#23313c;border:2px solid #596268}
+.mesa-salon,.mesa-salon.mesa-llena{width:7%;border:2px solid #1a6262;outline:3px dashed #65b5b3;outline-offset:2px;background:#0a9c9e;color:white;font:12px Arial,sans-serif}
+.mesa-salon strong{font-size:15px}.mesa-salon span{font-size:9px}
+.mesa-salon[data-cupo="11"]{background:#ed3c82;border-color:#8c2856;outline-color:#ee75a5}
+.mesa-salon[data-cupo="9"],.mesa-salon.mesa-primos-dos{background:#9047ce;border-color:#54307a;outline-color:#ac79d6}
+.mesa-salon[data-cupo="8"]{background:#f88125;border-color:#9d4b0c;outline-color:#f7a263}
+.mesa-salon[data-cupo="7"]{background:#71b51c;border-color:#3b6716;outline-color:#95c95b}
+.mesa-salon.imperial-salon{width:4.8%;height:16.5%;border-radius:2px;background:#ffc52c;border-color:#a87510;outline-color:#e4b648;color:#523d0a}
+.rotulo-mesa{position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);width:155%;font:9px/1.15 Arial,sans-serif;text-align:center;color:#25303a;pointer-events:none}
+.imperial-salon .rotulo-mesa{width:240%}
+.mesa-salon.mesa-seleccionada{border-color:#252c32;box-shadow:0 0 0 5px #f6b7d2}
+.mesa-salon:focus-visible,.mesa-salon.mesa-destino{outline:4px solid #303b45;outline-offset:5px}
+@media(max-width:690px){.lienzo-salon{max-width:100%;overscroll-behavior-x:contain}.lateral-salon{order:0}}
