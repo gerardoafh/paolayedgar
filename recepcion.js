@@ -15,7 +15,7 @@ function mostrarMesas() {
     if (filtro && !coincidencias.length) continue;
     const card = document.createElement('details'); card.className = 'mesa-card'; card.open = Boolean(filtro) || mesa.numero <= 2;
     const title = document.createElement('summary');
-    title.textContent = `${mesa.numero <= 2 ? 'Imperial' : 'Mesa'} ${mesa.numero} · ${mesa.ocupados + mesa.reservados}/${mesa.capacidad} lugares`;
+    title.textContent = `${mesa.texto || ('Mesa ' + mesa.numero)} · ${mesa.ocupados + mesa.reservados}/${mesa.capacidad} lugares`;
     const category = document.createElement('p'); category.className = 'categoria-mesa'; category.textContent = mesa.categoria || 'Disponible';
     card.append(title, category);
     const list = document.createElement('ul');
@@ -45,7 +45,7 @@ function mostrarLlegadas() {
   $('lista-llegadas').replaceChildren();
   for (const pase of lista) {
     const row = document.createElement('tr');
-    const values = [pase.nombre, pase.mesa ? pase.mesa <= 2 ? 'Imperial ' + pase.mesa : 'Mesa ' + pase.mesa : 'Por asignar', new Date(pase.fecha_entrada).toLocaleString('es-MX', { timeZone: 'America/Mexico_City', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), pase.id.slice(0, 8).toUpperCase()];
+    const values = [pase.nombre, pase.mesaTexto || (pase.mesa ? 'Mesa ' + pase.mesa : 'Por asignar'), new Date(pase.fecha_entrada).toLocaleString('es-MX', { timeZone: 'America/Mexico_City', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }), pase.id.slice(0, 8).toUpperCase()];
     for (const value of values) { const cell = document.createElement('td'); cell.textContent = value; row.append(cell); }
     $('lista-llegadas').append(row);
   }

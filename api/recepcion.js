@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless';
 import { autorizarRecepcion, extraerToken, prepararRecepcion, validarEntrada, resumenEntradas, listarLlegadas, listarPasesParaReenvio, cambiarEstadoPase } from '../lib/recepcion.js';
-import { actualizarMesas, CONFIG_MESAS, etiquetaMesa, leerPasesMesas, prepararMesas, previsualizarCambioMesa } from '../lib/mesas.js';
+import { obtenerConfiguracionMesas, actualizarMesas, CONFIG_MESAS, etiquetaMesa, leerPasesMesas, prepararMesas, previsualizarCambioMesa } from '../lib/mesas.js';
 import { crearReporteConfirmados } from '../lib/reporte-confirmados.js';
 import { consultarGrupo, dominioPases, extraerTokenGrupo } from '../lib/pases.js';
 
@@ -24,18 +24,19 @@ export default async function handler(req, res) {
   if (!connection) return res.status(503).json({ error: 'No se pudo conectar. Intenta nuevamente.' });
   try {
     const sql = neon(connection);
+    const configuracion = await obtenerConfiguracionMesas(sql);
     const tokenGrupo = ['consultar', 'registrar'].includes(body.accion) && extraerTokenGrupo(body.qr);
     if (tokenGrupo) {
       if (body.accion !== 'consultar') return res.status(400).json({ error: 'Selecciona a la persona cuya entrada quieres registrar.' });
       const grupo = await consultarGrupo(sql, tokenGrupo);
       const pase = grupo ? { estado: 'grupo', nombre: grupo[0].nombre, invitados: grupo.map(p => ({
-        nombre: p.nombre, mesaTexto: etiquetaMesa(p.mesa), llego: Boolean(p.fecha_entrada), qr: dominioPases + '/pase#' + p.token
+        nombre: p.nombre, mesaTexto: etiquetaMesa(p.mesa, configuracion), llego: Boolean(p.fecha_entrada), qr: dominioPases + '/pase#' + p.token
       })) } : { estado: 'inactivo' };
       return res.json({ ok: true, pase });
     }
     if (body.accion === 'reporte-mesas-pdf') {
       const { crearReporteMesasPdf } = await import('../lib/reporte-mesas-pdf.js');
-      const archivo = await crearReporteMesasPdf(await leerPasesMesas(sql));
+      const archivo = await crearReporteMesasPdf(await leerPasesMesas(sql), new Date(), configuracion);
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', 'attachment; filename="acomodo-mesas-paola-edgar.pdf"');
       return res.send(archivo);
@@ -66,21 +67,21 @@ export default async function handler(req, res) {
       return res.json({ ok: true, pases: pases.map(pase => ({
         id: pase.id, nombre: pase.nombre, confirmacionId: pase.confirmacion_id, activo: pase.activo,
         relacion: pase.relacion, codigo: pase.id.slice(0, 8).toUpperCase(),
-        mesa: pase.mesa, mesaManual: Boolean(pase.mesa_manual), mesaTexto: etiquetaMesa(pase.mesa), fechaEntrada: pase.fecha_entrada,
+        mesa: pase.mesa, mesaManual: Boolean(pase.mesa_manual), mesaTexto: etiquetaMesa(pase.mesa, configuracion), fechaEntrada: pase.fecha_entrada,
         url: 'https://paola-edgar.vercel.app/pase#' + pase.token
-      })), mesas: plan.mesas.map(m => ({ numero: m.numero, capacidad: m.capacidad, disponibles: m.disponibles, texto: etiquetaMesa(m.numero),
+      })), mesas: plan.mesas.map(m => ({ numero: m.numero, capacidad: m.capacidad, disponibles: m.disponibles, texto: etiquetaMesa(m.numero, configuracion),
         categoria: m.categoria, reservas: m.invitados.filter(p => p.reservado).map(p => p.nombre) })) });
     }
-    const mesas = { mesas: plan.mesas, pendientes: plan.pendientes, capacidad: plan.capacidad };
+    const mesas = { mesas: plan.mesas.map(m=>({...m,texto:etiquetaMesa(m.numero,configuracion)})), pendientes: plan.pendientes, capacidad: plan.capacidad };
     if (['resumen', 'llegadas', 'mesas'].includes(body.accion)) {
       const [resumen, llegadas] = await Promise.all([resumenEntradas(sql), listarLlegadas(sql)]);
-      return res.json({ ok: true, resumen, llegadas, distribucion: mesas });
+      return res.json({ ok: true, resumen, llegadas: llegadas.map(p=>({...p,mesaTexto:etiquetaMesa(p.mesa,configuracion)})), distribucion: mesas });
     }
     const token = extraerToken(body.qr);
     if (!token) return res.status(400).json({ error: 'Este QR no corresponde a un pase de esta boda.' });
     const pase = await validarEntrada(sql, token, body.accion === 'registrar');
-    return res.json({ ok: true, pase: { ...pase, mesaTexto: etiquetaMesa(pase.mesa) }, resumen: await resumenEntradas(sql), distribucion: mesas,
-      ...(body.accion === 'registrar' ? { llegadas: await listarLlegadas(sql) } : {}) });
+    return res.json({ ok: true, pase: { ...pase, mesaTexto: etiquetaMesa(pase.mesa, configuracion) }, resumen: await resumenEntradas(sql), distribucion: mesas,
+      ...(body.accion === 'registrar' ? { llegadas: (await listarLlegadas(sql)).map(p=>({...p,mesaTexto:etiquetaMesa(p.mesa,configuracion)})) } : {}) });
   } catch (error) {
     if (error.status === 409) return res.status(409).json({ error: error.message });
     console.error('Error en el control de recepción.');

@@ -49,7 +49,7 @@ async function dibujar(pase) {
   lineas.slice(0,3).forEach((linea,i) => centrado(linea,450,895+i*33,tam+'px Georgia',oliva,680));
   c.strokeStyle='#cec1a7'; c.beginPath(); c.moveTo(97,970); c.lineTo(803,970); c.moveTo(484,983); c.lineTo(484,1084); c.stroke();
   centrado(pase.mesas.length===1 ? 'ACOMODO' : 'ACOMODO DISTRIBUIDO',291,1001,'19px Georgia',dorado);
-  const mesas = pase.mesas.map(({mesa,cantidad:n}) => etiquetaMesa(mesa) + (pase.mesas.length>1 ? ' ('+n+')' : ''));
+  const mesas = pase.mesas.map(({mesa,cantidad:n,texto}) => (texto || etiquetaMesa(mesa)) + (pase.mesas.length>1 ? ' ('+n+')' : ''));
   if (mesas.length === 1) centrado(mesas[0],291,1058,'36px Georgia',oliva,368);
   else {
     const bloques = mesas.length <= 6 ? [mesas.slice(0,3),mesas.slice(3)] : [];
@@ -98,7 +98,7 @@ async function iniciar() {
     }
     $('ayuda-grupo').hidden = false;
     $('estado-pase').textContent = pase.nombre + ' · ' + cantidad(pase.total) + ' · ' +
-      pase.mesas.map(m => etiquetaMesa(m.mesa) + (pase.mesas.length > 1 ? ' ('+m.cantidad+')' : '')).join(', ');
+      pase.mesas.map(m => (m.texto || etiquetaMesa(m.mesa)) + (pase.mesas.length > 1 ? ' ('+m.cantidad+')' : '')).join(', ');
   } catch (error) {
     $('estado-pase').textContent = error.name === 'TimeoutError' || error instanceof TypeError
       ? 'No pudimos conectar. Recarga la página para intentar de nuevo.' : error.message;

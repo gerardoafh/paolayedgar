@@ -178,13 +178,13 @@ function renderAcomodo() {
   for (const mesa of mesas) {
     const todosMesa = activos.filter(p => p.mesa === mesa.numero);
     const invitados = todosMesa.filter(filtroRelacion);
-    const parentescoReserva = mesa.numero === 1 ? 'Familiares de la novia' : mesa.numero === 2 ? 'Familiares del novio' : '';
+    const parentescoReserva = mesa.numero === 1 ? 'Familiares de la novia' : [2,22].includes(mesa.numero) ? 'Familiares del novio' : '';
     const reservados = coincideRelacion(parentescoReserva, relacion) ? mesa.reservas || [] : [];
     if (relacion && !invitados.length && !reservados.length) continue;
     if (filtro === 'disponibles' && !mesa.disponibles || filtro === 'ocupadas' && !invitados.length && !reservados.length) continue;
     const tarjeta = nodo('details', '', 'mesa-card'); tarjeta.dataset.numero = mesa.numero; tarjeta.open = abiertas.has(String(mesa.numero));
     const resumen = nodo('summary');
-    resumen.append(nodo('strong', mesa.numero <= 2 ? `Imperial ${mesa.numero}` : mesa.numero === 22 ? 'Imperial 3 · Mesa 22' : `Mesa ${mesa.numero}`), nodo('span', `${todosMesa.length}/${mesa.capacidad} confirmados · ${mesa.disponibles} libres` + (relacion ? ` · ${invitados.length} con este filtro` : ''), 'detalle-cupo'));
+    resumen.append(nodo('strong', mesa.texto || `Mesa ${mesa.numero}`), nodo('span', `${todosMesa.length}/${mesa.capacidad} confirmados · ${mesa.disponibles} libres` + (relacion ? ` · ${invitados.length} con este filtro` : ''), 'detalle-cupo'));
     const medidor = nodo('progress'); medidor.max = mesa.capacidad; medidor.value = mesa.capacidad - mesa.disponibles; medidor.setAttribute('aria-label', `Lugares ocupados o reservados en ${mesa.texto}`);
     tarjeta.append(resumen, medidor);
     if (mesa.categoria) tarjeta.append(nodo('p', mesa.categoria, 'categoria-mesa'));

@@ -1,7 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 import QRCode from 'qrcode';
 import { consultarGrupo, consultarPase, dominioPases, resumirMesasGrupo, tokenValido } from '../lib/pases.js';
-import { prepararMesas, etiquetaMesa } from '../lib/mesas.js';
+import { obtenerConfiguracionMesas, prepararMesas, etiquetaMesa } from '../lib/mesas.js';
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
@@ -20,6 +20,7 @@ export default async function handler(req, res) {
   try {
     const sql = neon(connection);
     await prepararMesas(sql);
+    const configuracion = await obtenerConfiguracionMesas(sql);
     if (body.grupo === true) {
       const invitados = await consultarGrupo(sql, body.token);
       if (!invitados) return res.status(404).json({ error: 'Este pase de grupo ya no está disponible. Solicita el enlace actualizado a los novios.' });
@@ -28,7 +29,7 @@ export default async function handler(req, res) {
         errorCorrectionLevel: 'M', margin: 4, width: 450
       });
       return res.status(200).json({ nombre, codigo: id.slice(0, 8).toUpperCase(), total: invitados.length,
-        mesas: resumirMesasGrupo(invitados), qr });
+        mesas: resumirMesasGrupo(invitados).map(m=>({...m,texto:etiquetaMesa(m.mesa,configuracion)})), qr });
     }
     const pase = await consultarPase(sql, body.token);
     if (!pase) return res.status(404).json({ error: 'No encontramos este pase. Revisa tu enlace o contacta a los novios.' });
@@ -41,7 +42,7 @@ export default async function handler(req, res) {
     });
     return res.status(200).json({
       nombre: pase.nombre, codigo: pase.id.slice(0, 8).toUpperCase(),
-      estado: 'Confirmado', qr, mesa: pase.mesa, mesaTexto: etiquetaMesa(pase.mesa)
+      estado: 'Confirmado', qr, mesa: pase.mesa, mesaTexto: etiquetaMesa(pase.mesa,configuracion)
     });
   } catch {
     console.error('No se pudo consultar un pase digital.');

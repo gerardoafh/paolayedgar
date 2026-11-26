@@ -32,7 +32,7 @@ export default async function handler(req, res) {
       try {
         const plan = await actualizarMesas(sql);
         const own = await sql`SELECT id, mesa FROM pases_boda WHERE confirmacion_id = ${id} AND activo = TRUE ORDER BY posicion`;
-        return res.status(200).json({ ok: true, id, pases: pases.map((p, i) => ({ ...p, mesa: own[i]?.mesa || null, mesaTexto: etiquetaMesa(own[i]?.mesa) })), mesasPendientes: own.some(p => !p.mesa) });
+        return res.status(200).json({ ok: true, id, pases: pases.map((p, i) => ({ ...p, mesa: own[i]?.mesa || null, mesaTexto: etiquetaMesa(own[i]?.mesa, plan.mesas) })), mesasPendientes: own.some(p => !p.mesa) });
       } catch {
         console.error('Confirmación y pases guardados; acomodo de mesa pendiente.');
         return res.status(200).json({ ok: true, id, pases, mesasPendientes: true });
