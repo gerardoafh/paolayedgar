@@ -3,8 +3,16 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { configuracionBot,contenidoBot } from '../lib/bot-boda.js';
 import { numeroWhatsApp,esAdminBot } from '../lib/bot-boda.js';
-import { validarFirmaMeta,verificarMeta,enviarPaseMeta } from '../lib/bot-meta.js';
+import { validarFirmaMeta,verificarMeta,enviarPaseMeta,consultarPlantillaMeta } from '../lib/bot-meta.js';
 const env={WHATSAPP_PROVEEDOR:'meta',WHATSAPP_BOT_NUMERO:'8188888888',WHATSAPP_ADMIN_NUMEROS:'8111111111',META_WHATSAPP_TOKEN:'token-prueba',META_APP_SECRET:'secret-prueba',META_VERIFY_TOKEN:'verificacion-prueba',META_PHONE_NUMBER_ID:'123456789',META_WABA_ID:'987654321',META_TEMPLATE_NAME:'pase_boda',META_TEMPLATE_LANGUAGE:'es_MX'};
+test('solo permite lotes con la plantilla aprobada en el idioma configurado',async()=>{
+  for(const status of ['PENDING','REJECTED','PAUSED','APPROVED']) {
+    const result=await consultarPlantillaMeta(env,async()=>({ok:true,json:async()=>({data:[{name:'pase_boda',language:'es_MX',status}]})}));
+    assert.equal(result.aprobada,status==='APPROVED');assert.equal(result.estado,status);
+  }
+  assert.equal((await consultarPlantillaMeta(env,async()=>({ok:true,json:async()=>({data:[{name:'pase_boda',language:'en_US',status:'APPROVED'}]})})) ).aprobada,false);
+  assert.equal((await consultarPlantillaMeta(env,async()=>{throw Error('sin conexion');})).aprobada,false);
+});
 test('reconoce el remitente mexicano con 521 como el mismo teléfono autorizado con 52',()=>{
   assert.equal(numeroWhatsApp('5218111111111'),'528111111111');
   assert(esAdminBot(numeroWhatsApp('5218111111111'),env));

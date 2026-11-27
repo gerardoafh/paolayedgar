@@ -48,9 +48,12 @@ try{
  await call({accion:'configurar',numero:'8188888888',novia:'8111111111',proveedor:'meta'});
  const meta=await handler('whatsapp-meta.js');
  const get=respuesta();await meta({method:'GET',url:'/api/whatsapp-meta?hub.mode=subscribe&hub.verify_token=verify-meta-prueba&hub.challenge=123'},get);assert.equal(get.data,'123');
- const textos=[];let llamadasMeta=0;
- globalThis.fetch=async(url,options)=>{assert(url.startsWith('https://graph.facebook.com/'));llamadasMeta++;textos.push(JSON.parse(options.body));return {ok:true,json:async()=>({messages:[{id:'wamid.salida'+llamadasMeta}]})};};
+ const textos=[];let llamadasMeta=0,estadoPlantilla='PENDING';
+ globalThis.fetch=async(url,options)=>{assert(url.startsWith('https://graph.facebook.com/'));if(url.includes('/message_templates?'))return {ok:true,json:async()=>({data:[{name:'pase_boda',language:'es_MX',status:estadoPlantilla}]})};llamadasMeta++;textos.push(JSON.parse(options.body));return {ok:true,json:async()=>({messages:[{id:'wamid.salida'+llamadasMeta}]})};};
  previa=(await call({accion:'previsualizar',ids:[id]})).data;
+ assert.equal((await call({accion:'estado'})).data.conexion.listo,false);
+ assert.equal((await call({accion:'enviar',ids:[id],huella:previa.huella,consentimiento:true})).code,409);assert.equal(llamadasMeta,0);
+ estadoPlantilla='APPROVED';
  await call({accion:'enviar',ids:[id],huella:previa.huella,consentimiento:true});await call({accion:'enviar',ids:[id],huella:previa.huella,consentimiento:true});assert.equal(llamadasMeta,1);
  const payload=mensaje=>({object:'whatsapp_business_account',entry:[{id:'987654321',changes:[{field:'messages',value:{metadata:{phone_number_id:'123456789'},messages:[mensaje]}}]}]});
  async function eventoMeta(data,firmado=true){const raw=JSON.stringify(data),req=Readable.from([raw]);req.method='POST';req.headers={'content-type':'application/json','x-hub-signature-256':firmado?'sha256='+createHmac('sha256',process.env.META_APP_SECRET).update(raw).digest('hex'):'firma-falsa'};const r=respuesta();await meta(req,r);return r;}

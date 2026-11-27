@@ -3,7 +3,7 @@ import { autorizarRecepcion } from '../lib/recepcion.js';
 import { leerEnvios,normalizarTelefono } from '../lib/envios.js';
 import { contenidoBot,entornoBot,configuracionBot,prepararBot,claveEnvio,huellaLote,mensajePaseBot,responderBot,enviarPaseTwilio } from '../lib/bot-boda.js';
 
-import { enviarPaseMeta } from '../lib/bot-meta.js';
+import { enviarPaseMeta,consultarPlantillaMeta } from '../lib/bot-meta.js';
 
 export const config={maxDuration:60};
 export default async function handler(req,res) {
@@ -29,6 +29,11 @@ export default async function handler(req,res) {
       await sql`INSERT INTO bot_whatsapp_config(id,numero,admins,proveedor) VALUES(1,${numero},${JSON.stringify([novia])}::jsonb,${proveedor}) ON CONFLICT(id) DO UPDATE SET numero=EXCLUDED.numero,admins=EXCLUDED.admins,proveedor=EXCLUDED.proveedor`;
     }
     const env=await entornoBot(sql),conexion=configuracionBot(env),{cola}=await leerEnvios(sql);
+    if(conexion.listo&&conexion.proveedor==='meta'&&['estado','configurar','enviar'].includes(body.accion)) {
+      const plantilla=await consultarPlantillaMeta(env);
+      conexion.plantillaEstado=plantilla.estado;
+      if(!plantilla.aprobada){conexion.listo=false;conexion.faltan.push('Plantilla de pases aprobada por Meta');}
+    }
     const contenido=contenidoBot(env);
     const [envios,bajas]=await Promise.all([sql`SELECT clave,estado,error FROM bot_whatsapp_envios`,sql`SELECT telefono FROM bot_whatsapp_bajas`]);
     const porClave=new Map(envios.map(e=>[e.clave,e]));
@@ -36,7 +41,7 @@ export default async function handler(req,res) {
       const envio=porClave.get(claveEnvio(g,contenido)),baja=bajas.some(b=>b.telefono===g.telefono);
       return {...g,estadoBot:baja?'baja':envio?.estado||'sin_enviar',errorBot:envio?.error||'',puedeEnviar:g.listo&&!baja&&!envio};
     });
-    if(['estado','configurar'].includes(body.accion))return res.json({ok:true,conexion:{listo:conexion.listo,proveedor:conexion.proveedor,numero:conexion.numero,faltan:conexion.faltan},grupos});
+    if(['estado','configurar'].includes(body.accion))return res.json({ok:true,conexion:{listo:conexion.listo,proveedor:conexion.proveedor,numero:conexion.numero,faltan:conexion.faltan,plantillaEstado:conexion.plantillaEstado},grupos});
     if(body.accion==='consulta') {
       // El simulador usa la autenticación del panel; nunca acepta un teléfono de administrador del cliente.
       const numero=conexion.admins[0]||'528100000000';
@@ -50,7 +55,7 @@ export default async function handler(req,res) {
     if(seleccion.some(g=>!g||!g.listo||g.estadoBot==='baja'))return res.status(409).json({error:'Hay un grupo sin pase, sin teléfono o dado de baja. Actualiza la selección.'});
     const huella=huellaLote(seleccion,contenido);
     if(body.accion==='previsualizar')return res.json({ok:true,huella,total:seleccion.length,grupos:seleccion.map(g=>({id:g.id,nombre:g.principal,telefono:g.telefono,mensaje:mensajePaseBot(g),estado:g.estadoBot}))});
-    if(!conexion.listo)return res.status(409).json({error:'Falta conectar el número y la plantilla de WhatsApp.'});
+    if(!conexion.listo)return res.status(409).json({error:conexion.plantillaEstado?'La plantilla de pases aún no está aprobada o no se pudo verificar con Meta. Actualiza la lista antes de enviar.':'Falta conectar el número y la plantilla de WhatsApp.'});
     if(body.consentimiento!==true||body.huella!==huella)return res.status(409).json({error:'Revisa nuevamente los destinatarios, sus pases y la autorización para recibir el mensaje.'});
     const pendientes=seleccion.filter(g=>g.puedeEnviar),procesados=[];
     for(const grupo of pendientes.slice(0,3)) {

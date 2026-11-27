@@ -8,9 +8,10 @@ function dibujar(){
   $('abrir-proveedor-bot').href=meta?'https://developers.facebook.com/apps/':'https://www.twilio.com/try-twilio';
   $('abrir-proveedor-bot').textContent=meta?'Abrir Meta for Developers':'Abrir Twilio';
   $('webhook-bot').textContent=meta?'URL para conectar Meta: https://paola-edgar.vercel.app/api/whatsapp-meta':'';
-  $('conexion-bot').textContent=datos.conexion.listo?'Conexión configurada. Revisa el lote para iniciar un envío.':'Pendiente de conectar la cuenta de WhatsApp.';
+  const pendiente=datos.conexion.plantillaEstado==='PENDING';
+  $('conexion-bot').textContent=datos.conexion.listo?'Conexión configurada y plantilla aprobada. Revisa el lote para iniciar un envío.':pendiente?'WhatsApp conectado. Meta está revisando la plantilla de pases.':'Envío de pases pendiente de configuración o verificación.';
   $('numero-bot').textContent=datos.conexion.numero?'Número del bot: +'+datos.conexion.numero:'Número por configurar.';
-  $('falta-conexion').textContent=datos.conexion.listo?'':(meta?'Falta completar la conexión de Meta, verificar el número y configurar la plantilla aprobada.':'Falta completar la conexión de Twilio y configurar la plantilla aprobada.');
+  $('falta-conexion').textContent=datos.conexion.listo?'':pendiente?'El envío en lote se habilitará cuando Meta apruebe la plantilla. Pulsa Actualizar lista para consultar su estado.':(datos.conexion.faltan||[]).join(' · ');
   const aptos=datos.grupos.filter(g=>g.puedeEnviar);$('resumen-bot').textContent=aptos.length+' grupos disponibles para enviar · '+seleccion.size+' seleccionados.';
   const q=$('buscar-bot').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();$('destinatarios-bot').replaceChildren();
   for(const g of datos.grupos){if(!g.integrantes.join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q))continue;
