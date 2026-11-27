@@ -26,6 +26,17 @@ test('solo el administrador obtiene avances actuales y las bajas se guardan',asy
   assert(r.includes('Confirmados: 219'));assert(r.includes('Llegaron: 3'));
   let guardado=false;await responderBot(async()=>{guardado=true;return [];},'BAJA',grupo.telefono,[grupo],env);assert(guardado);
 });
+
+test('solo el administrador busca pases ajenos por titular o acompañante y no revela enlaces ambiguos',async()=>{
+  const sql=async()=>{throw Error('La búsqueda no requiere consultar más datos');};
+  const cola=[{...grupo,principal:'Ana Hernández',integrantes:['Ana Hernández','José Ramírez']},{...grupo,id:'g2',principal:'Ana López',integrantes:['Ana López'],url:'enlace-otro-grupo',telefono:'528133333333'}];
+  const buscar=texto=>responderBot(sql,texto,'528111111111',cola,env);
+  assert((await buscar('PASE Ana Hernández')).includes(grupo.url));
+  assert((await buscar('pase de Jose Ramirez')).includes(grupo.url));
+  const ambiguo=await buscar('PASE Ana');assert(ambiguo.includes('2 grupos'));assert(!ambiguo.includes(grupo.url));assert(!ambiguo.includes('enlace-otro-grupo'));
+  assert((await buscar('PASE Persona Desconocida')).includes('No encontré'));
+  const ajeno=await responderBot(sql,'PASE Ana López',grupo.telefono,cola,env);assert(!ajeno.includes('enlace-otro-grupo'));
+});
 test('usa plantilla, destinatario y variables exactas sin enviar nada cuando falta configuración',async()=>{
   assert(configuracionBot(env).listo);assert(!configuracionBot({}).listo);
   let llamadas=0;
