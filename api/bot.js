@@ -12,8 +12,15 @@ export default async function handler(req,res) {
   if(!autorizarRecepcion(req.headers.authorization,process.env.RECEPCION_CLAVE))return res.status(401).json({error:'Clave incorrecta.'});
   try {
     const body=typeof req.body==='string'?JSON.parse(req.body):req.body;
-    if(!['estado','configurar','previsualizar','enviar','consulta'].includes(body?.accion))return res.status(400).json({error:'Acción inválida.'});
+    if(!['estado','diagnostico','configurar','previsualizar','enviar','consulta'].includes(body?.accion))return res.status(400).json({error:'Acción inválida.'});
     const sql=neon(process.env.DATABASE_URL||process.env.POSTGRES_URL);await prepararBot(sql);
+    if(body.accion==='diagnostico') {
+      const [recibidos,entregas]=await Promise.all([
+        sql`SELECT fecha,estado FROM bot_whatsapp_recibidos ORDER BY fecha DESC LIMIT 10`,
+        sql`SELECT estado,error,count(*)::int AS cantidad FROM bot_whatsapp_estados GROUP BY estado,error`
+      ]);
+      return res.json({ok:true,recibidos,entregas});
+    }
     if(body.accion==='configurar') {
       const numero=normalizarTelefono(body.numero),novia=normalizarTelefono(body.novia);
       if(!numero||!novia||numero===novia)return res.status(400).json({error:'Indica dos números válidos distintos.'});
