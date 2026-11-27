@@ -26,6 +26,8 @@ test('importa titulares y teléfonos del Excel sin convertirlos en confirmacione
   assert.equal(filas[0].telefono,'528112345678');assert(filas[0].titular);
   assert(!('confirmado' in filas[0]));assert(!('mesa' in filas[0]));
   assert.equal(normalizarTelefono('12345'),null);
+  assert.equal(normalizarTelefono('+52 1 81 1234 5678'),'528112345678');
+  assert.equal(normalizarTelefono('whatsapp:+5218112345678'),'528112345678');
   s.getCell('A2').value=null;
   const sinId=await leerDirectorioExcel(await libro.xlsx.writeBuffer());
   assert.match(sinId[0].fuenteId,/^sin-id-/);

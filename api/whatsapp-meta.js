@@ -31,13 +31,14 @@ export default async function handler(req,res) {
         if(Date.now()-inicio>45000)return res.status(503).end();
         // No se autoriza por nombre de perfil o por BSUID: solo teléfono verificable del remitente.
         const numero=numeroWhatsApp(message.from);
-        if(!numero||message.type!=='text'||typeof message.text?.body!=='string'||typeof message.id!=='string'||!message.id.startsWith('wamid.')||message.id.length>512)continue;
+        if(!numero||!/^\d{10,15}$/.test(message.from)||message.type!=='text'||typeof message.text?.body!=='string'||typeof message.id!=='string'||!message.id.startsWith('wamid.')||message.id.length>512)continue;
         cola ||= (await leerEnvios(sql)).cola;
         const respuesta=await responderBot(sql,message.text.body.slice(0,500),numero,cola,env);
         const claimed=await sql`INSERT INTO bot_whatsapp_recibidos(sid,respuesta,estado) VALUES(${message.id},${respuesta},'procesando') ON CONFLICT(sid) DO NOTHING RETURNING sid`;
         if(!claimed.length)continue;
         try {
-          await enviarMensajeMeta(numero,{type:'text',text:{body:respuesta.slice(0,4000),preview_url:false}},env);
+          // Responde al identificador telefónico exacto de Meta; la autorización usa la forma normalizada.
+          await enviarMensajeMeta(message.from,{type:'text',text:{body:respuesta.slice(0,4000),preview_url:false}},env);
           await sql`UPDATE bot_whatsapp_recibidos SET estado='completado' WHERE sid=${message.id}`;
         }catch(error){
           // Si la aceptación es incierta, un reintento del webhook no duplica la respuesta.

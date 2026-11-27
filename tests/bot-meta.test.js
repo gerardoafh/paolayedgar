@@ -2,8 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { configuracionBot,contenidoBot } from '../lib/bot-boda.js';
+import { numeroWhatsApp,esAdminBot } from '../lib/bot-boda.js';
 import { validarFirmaMeta,verificarMeta,enviarPaseMeta } from '../lib/bot-meta.js';
 const env={WHATSAPP_PROVEEDOR:'meta',WHATSAPP_BOT_NUMERO:'8188888888',WHATSAPP_ADMIN_NUMEROS:'8111111111',META_WHATSAPP_TOKEN:'token-prueba',META_APP_SECRET:'secret-prueba',META_VERIFY_TOKEN:'verificacion-prueba',META_PHONE_NUMBER_ID:'123456789',META_WABA_ID:'987654321',META_TEMPLATE_NAME:'pase_boda',META_TEMPLATE_LANGUAGE:'es_MX'};
+test('reconoce el remitente mexicano con 521 como el mismo teléfono autorizado con 52',()=>{
+  assert.equal(numeroWhatsApp('5218111111111'),'528111111111');
+  assert(esAdminBot(numeroWhatsApp('5218111111111'),env));
+  assert(!esAdminBot(numeroWhatsApp('5218111111112'),env));
+});
 test('Meta verifica el cuerpo original y rechaza firmas alteradas y tokens de suscripción incorrectos',()=>{
   const raw=Buffer.from('{"object":"whatsapp_business_account"}');
   const firma='sha256='+createHmac('sha256',env.META_APP_SECRET).update(raw).digest('hex');

@@ -60,6 +60,7 @@ try{
  const extranjero=payload({...mensaje,id:'wamid.extranjero'});extranjero.entry[0].changes[0].value.metadata.phone_number_id='000000000';await eventoMeta(extranjero);assert.equal(llamadasMeta,2);
  await eventoMeta(payload({...mensaje,id:'wamid.privado',text:{body:'CONFIRMADOS'}}));assert(!textos.at(-1).text.body.includes('Avances'));
  await eventoMeta(payload({...mensaje,id:'wamid.novia',from:'528111111111',text:{body:'CONFIRMADOS'}}));assert(textos.at(-1).text.body.includes('Confirmados: 2'));
+ await eventoMeta(payload({...mensaje,id:'wamid.novia-mx',from:'5218111111111',text:{body:'CONFIRMADOS'}}));assert(textos.at(-1).text.body.includes('Confirmados: 2'));assert.equal(textos.at(-1).to,'5218111111111');
  const entregado=payload(mensaje);const valor=entregado.entry[0].changes[0].value;delete valor.messages;valor.statuses=[{id:'wamid.salida1',status:'delivered'}];await eventoMeta(entregado);valor.statuses[0].status='sent';await eventoMeta(entregado);
  assert.equal((await sql`SELECT estado FROM bot_whatsapp_envios WHERE sid='wamid.salida1'`)[0].estado,'entregado');
  console.log('Meta integrada: plantilla, desafío GET, firma JSON, aislamiento por cuenta y número, respuesta única, reportes privados y estados: OK.');
