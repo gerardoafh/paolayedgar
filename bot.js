@@ -1,12 +1,16 @@
 const $=id=>document.getElementById(id),n=(tag,text='',clase='')=>{const el=document.createElement(tag);el.textContent=text;el.className=clase;return el;};
 let clave='',datos=null,previa=null,enviando=false,detener=false,seleccion=new Set();
-const nombresEstado={sin_enviar:'Sin enviar',aceptado:'Aceptado por WhatsApp',enviando:'En proceso; revisar antes de repetir',enviado:'Enviado',entregado:'Entregado',leido:'Leído',error:'Error; revisar en Twilio',no_entregado:'No entregado',verificar:'Resultado pendiente de verificar',baja:'No desea recibir mensajes'};
+const nombresEstado={sin_enviar:'Sin enviar',aceptado:'Aceptado por WhatsApp',enviando:'En proceso; revisar antes de repetir',enviado:'Enviado',entregado:'Entregado',leido:'Leído',error:'Error; revisar con el proveedor',no_entregado:'No entregado',verificar:'Resultado pendiente de verificar',baja:'No desea recibir mensajes'};
 async function api(body){const r=await fetch('/api/bot',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+clave},body:JSON.stringify(body),signal:AbortSignal.timeout(55000)});const d=await r.json();if(r.status===401)salir();if(!r.ok)throw Error(d.error||'No pudimos consultar el bot.');return d;}
 function invalidar(){previa=null;$('previa-bot').hidden=true;$('consentimiento-bot').checked=false;$('enviar-bot').disabled=true;}
 function dibujar(){
+  const meta=datos.conexion.proveedor==='meta';
+  $('abrir-proveedor-bot').href=meta?'https://developers.facebook.com/apps/':'https://www.twilio.com/try-twilio';
+  $('abrir-proveedor-bot').textContent=meta?'Abrir Meta for Developers':'Abrir Twilio';
+  $('webhook-bot').textContent=meta?'URL para conectar Meta: https://paola-edgar.vercel.app/api/whatsapp-meta':'';
   $('conexion-bot').textContent=datos.conexion.listo?'Conexión configurada. Revisa el lote para iniciar un envío.':'Pendiente de conectar la cuenta de WhatsApp.';
   $('numero-bot').textContent=datos.conexion.numero?'Número del bot: +'+datos.conexion.numero:'Número por configurar.';
-  $('falta-conexion').textContent=datos.conexion.listo?'':'Para activarlo falta guardar las credenciales de Twilio y la plantilla aprobada en Vercel.';
+  $('falta-conexion').textContent=datos.conexion.listo?'':(meta?'Falta completar la conexión de Meta, verificar el número y configurar la plantilla aprobada.':'Falta completar la conexión de Twilio y configurar la plantilla aprobada.');
   const aptos=datos.grupos.filter(g=>g.puedeEnviar);$('resumen-bot').textContent=aptos.length+' grupos disponibles para enviar · '+seleccion.size+' seleccionados.';
   const q=$('buscar-bot').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();$('destinatarios-bot').replaceChildren();
   for(const g of datos.grupos){if(!g.integrantes.join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().includes(q))continue;
@@ -22,11 +26,11 @@ for(const comando of ['resumen','confirmados','pendientes','mesas','llegadas']){
 $('actualizar-bot').addEventListener('click',async()=>{if(enviando)return;invalidar();try{await cargar();}catch(e){$('estado-bot').textContent=e.message;}});
 $('buscar-bot').addEventListener('input',()=>datos&&dibujar());
 $('seleccionar-bot').addEventListener('click',()=>{if(enviando||!datos)return;seleccion=new Set(datos.grupos.filter(g=>g.puedeEnviar).map(g=>g.id));invalidar();dibujar();});
-$('revisar-bot').addEventListener('click',async()=>{if(enviando)return;try{previa=await api({accion:'previsualizar',ids:[...seleccion]});$('mensajes-bot').replaceChildren();for(const g of previa.grupos)$('mensajes-bot').append(n('h3',g.nombre+' · +'+g.telefono),n('p',g.mensaje,'mensaje-bot'));$('previa-bot').hidden=false;$('consentimiento-bot').checked=false;$('enviar-bot').disabled=true;$('resultado-bot').textContent=datos.conexion.listo?'Revisa los destinatarios y confirma su autorización para recibir el pase.':'Vista previa lista. Falta conectar Twilio para enviar.';$('previa-bot').scrollIntoView({behavior:'smooth'});}catch(e){$('estado-bot').textContent=e.message;}});
+$('revisar-bot').addEventListener('click',async()=>{if(enviando)return;try{previa=await api({accion:'previsualizar',ids:[...seleccion]});$('mensajes-bot').replaceChildren();for(const g of previa.grupos)$('mensajes-bot').append(n('h3',g.nombre+' · +'+g.telefono),n('p',g.mensaje,'mensaje-bot'));$('previa-bot').hidden=false;$('consentimiento-bot').checked=false;$('enviar-bot').disabled=true;$('resultado-bot').textContent=datos.conexion.listo?'Revisa los destinatarios y confirma su autorización para recibir el pase.':'Vista previa lista. Falta completar la conexión con WhatsApp para enviar.';$('previa-bot').scrollIntoView({behavior:'smooth'});}catch(e){$('estado-bot').textContent=e.message;}});
 $('consentimiento-bot').addEventListener('change',()=>{$('enviar-bot').disabled=enviando||!datos?.conexion.listo||!previa||!$('consentimiento-bot').checked;});
 $('enviar-bot').addEventListener('click',async()=>{
   if(!previa||enviando||!$('consentimiento-bot').checked||!datos.conexion.listo)return;
-  if(!confirm('¿Enviar ahora '+previa.total+' pases por WhatsApp? Twilio puede cobrar estos mensajes.'))return;
+  if(!confirm('¿Enviar ahora '+previa.total+' pases por WhatsApp? El servicio de WhatsApp puede cobrar estos mensajes.'))return;
   enviando=true;detener=false;const lote={ids:previa.grupos.map(g=>g.id),huella:previa.huella};$('enviar-bot').disabled=true;$('detener-bot').hidden=false;dibujar();
   let procesados=0;try{let restantes=lote.ids.length;do{const r=await api({accion:'enviar',...lote,consentimiento:true});procesados+=r.procesados.length;restantes=r.restantes;$('resultado-bot').textContent=procesados+' solicitudes procesadas. '+restantes+' pendientes.';}while(restantes&&!detener);$('resultado-bot').textContent+=' Actualiza la lista para ver entregas y errores.';}catch(e){$('resultado-bot').textContent=e.message+' Actualiza la lista antes de volver a enviar.';}finally{enviando=false;$('detener-bot').hidden=true;previa=null;await cargar().catch(()=>{});}
 });

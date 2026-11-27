@@ -42,5 +42,26 @@ try{
  assert.equal((await sql`SELECT estado FROM bot_whatsapp_envios`)[0].estado,'entregado');
  await webhook({...inbound,MessageSid:'SM'+'1'.repeat(32),Body:'BAJA'});
  assert.equal((await call({accion:'previsualizar',ids:[id]})).code,409);
+ // Segunda conexión: Meta usa el mismo directorio y sus propias firmas, estados e idempotencia.
+ Object.assign(process.env,{META_WHATSAPP_TOKEN:'token-meta-prueba',META_APP_SECRET:'secret-meta-prueba',META_VERIFY_TOKEN:'verify-meta-prueba',META_PHONE_NUMBER_ID:'123456789',META_WABA_ID:'987654321',META_TEMPLATE_NAME:'pase_boda'});
+ await sql`DELETE FROM bot_whatsapp_bajas`;
+ await call({accion:'configurar',numero:'8188888888',novia:'8111111111',proveedor:'meta'});
+ const meta=await handler('whatsapp-meta.js');
+ const get=respuesta();await meta({method:'GET',url:'/api/whatsapp-meta?hub.mode=subscribe&hub.verify_token=verify-meta-prueba&hub.challenge=123'},get);assert.equal(get.data,'123');
+ const textos=[];let llamadasMeta=0;
+ globalThis.fetch=async(url,options)=>{assert(url.startsWith('https://graph.facebook.com/'));llamadasMeta++;textos.push(JSON.parse(options.body));return {ok:true,json:async()=>({messages:[{id:'wamid.salida'+llamadasMeta}]})};};
+ previa=(await call({accion:'previsualizar',ids:[id]})).data;
+ await call({accion:'enviar',ids:[id],huella:previa.huella,consentimiento:true});await call({accion:'enviar',ids:[id],huella:previa.huella,consentimiento:true});assert.equal(llamadasMeta,1);
+ const payload=mensaje=>({object:'whatsapp_business_account',entry:[{id:'987654321',changes:[{field:'messages',value:{metadata:{phone_number_id:'123456789'},messages:[mensaje]}}]}]});
+ async function eventoMeta(data,firmado=true){const raw=JSON.stringify(data),req=Readable.from([raw]);req.method='POST';req.headers={'content-type':'application/json','x-hub-signature-256':firmado?'sha256='+createHmac('sha256',process.env.META_APP_SECRET).update(raw).digest('hex'):'firma-falsa'};const r=respuesta();await meta(req,r);return r;}
+ const mensaje={id:'wamid.entrada1',from:'528122222222',type:'text',text:{body:'MI PASE'}};
+ assert.equal((await eventoMeta(payload(mensaje),false)).code,403);assert.equal(llamadasMeta,1);
+ await eventoMeta(payload(mensaje));await eventoMeta(payload(mensaje));assert.equal(llamadasMeta,2);assert(textos.at(-1).text.body.includes('pase-grupo#'));
+ const extranjero=payload({...mensaje,id:'wamid.extranjero'});extranjero.entry[0].changes[0].value.metadata.phone_number_id='000000000';await eventoMeta(extranjero);assert.equal(llamadasMeta,2);
+ await eventoMeta(payload({...mensaje,id:'wamid.privado',text:{body:'CONFIRMADOS'}}));assert(!textos.at(-1).text.body.includes('Avances'));
+ await eventoMeta(payload({...mensaje,id:'wamid.novia',from:'528111111111',text:{body:'CONFIRMADOS'}}));assert(textos.at(-1).text.body.includes('Confirmados: 2'));
+ const entregado=payload(mensaje);const valor=entregado.entry[0].changes[0].value;delete valor.messages;valor.statuses=[{id:'wamid.salida1',status:'delivered'}];await eventoMeta(entregado);valor.statuses[0].status='sent';await eventoMeta(entregado);
+ assert.equal((await sql`SELECT estado FROM bot_whatsapp_envios WHERE sid='wamid.salida1'`)[0].estado,'entregado');
+ console.log('Meta integrada: plantilla, desafío GET, firma JSON, aislamiento por cuenta y número, respuesta única, reportes privados y estados: OK.');
  console.log('Bot integrado: envío único, consentimiento, firmas, recuperación propia, reportes privados, estados ordenados y bajas: OK. Ningún WhatsApp real enviado.');
 }finally{await db.close();}

@@ -14,6 +14,7 @@ export default async function handler(req,res) {
     for(const [key,value] of form){if(Object.hasOwn(params,key))return res.status(400).end();params[key]=value;}
     if(!validarFirmaTwilio(webhookBoda,params,process.env.TWILIO_AUTH_TOKEN,req.headers['x-twilio-signature'])||params.AccountSid!==process.env.TWILIO_ACCOUNT_SID)return res.status(403).end();
     const sql=neon(process.env.DATABASE_URL||process.env.POSTGRES_URL);await prepararBot(sql);const env=await entornoBot(sql);
+    if(env.WHATSAPP_PROVEEDOR!=='twilio')return res.status(503).end();
     if(params.MessageStatus) {
       const orden={accepted:1,queued:1,sending:2,sent:3,failed:4,undelivered:4,delivered:5,read:6};
       if(!orden[params.MessageStatus]||!/^SM[a-f0-9]{32}$/i.test(params.MessageSid||''))return res.status(400).end();

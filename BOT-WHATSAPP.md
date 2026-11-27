@@ -1,5 +1,20 @@
 # Conectar el bot de Paola y Edgar
 
+## Conexión directa con Meta (opción actual)
+
+El panel `/bot` también admite Meta Cloud API sin Twilio. Seleccionar `proveedor: "meta"` al guardar los números mediante `/api/bot`, acción `configurar`. Se conserva la misma base de datos de invitados y pases. El simulador del panel funciona aunque la cuenta de Meta esté pendiente; tener el código desplegado no significa que el número esté activado.
+
+1. Entrar a https://developers.facebook.com/apps/ con Facebook y crear una app con el caso de uso **Connect with customers through WhatsApp**. Asociar el portfolio empresarial y la cuenta de WhatsApp Business de la boda. Completar los pasos de registro y verificación que solicite Meta.
+2. Añadir y verificar el número del chip para WhatsApp Business Platform. Conservar el **Phone Number ID** y el **WhatsApp Business Account ID**; son identificadores técnicos distintos al número telefónico. El número de pruebas de Meta no es el número real del bot.
+3. Guardar en Vercel Production: `META_WHATSAPP_TOKEN` (token de usuario del sistema con acceso autorizado a esa cuenta y permisos de mensajería), `META_APP_SECRET`, `META_VERIFY_TOKEN` (secreto aleatorio para verificar el webhook), `META_PHONE_NUMBER_ID`, `META_WABA_ID`, `META_TEMPLATE_NAME` y `META_TEMPLATE_LANGUAGE` (idioma exacto de la plantilla, predeterminado `es_MX`). Nunca guardar tokens en Git ni en el chat. `META_API_VERSION` es opcional; el código usa `v27.0`. Volver a desplegar después de guardar las variables.
+4. Configurar el webhook **https://paola-edgar.vercel.app/api/whatsapp-meta** y usar como Verify token el mismo valor secreto de `META_VERIFY_TOKEN`. Suscribirse al campo `messages`. Este endpoint responde al desafío GET y valida HMAC-SHA256 sobre el cuerpo original de cada evento POST. Solo procesa eventos del WABA ID y Phone Number ID configurados.
+5. Crear y aprobar una plantilla de texto con cuatro parámetros posicionales de cuerpo: nombre principal, cantidad de personas, mesas y enlace completo del pase. Usar el texto previsto de la sección siguiente, guardar su nombre e idioma exactos y comprobar que esté aprobada. Puede requerirse configurar pago, permisos y requisitos de cuenta antes de enviar a invitados reales.
+6. Probar primero desde la novia con `RESUMEN` y desde un teléfono vinculado con `MI PASE`. Después revisar un lote en el panel. Los envíos siguen requiriendo la autorización de destinatarios y la confirmación final.
+
+Meta envía notificaciones de entrega y lectura a ese mismo webhook. El bot responde a mensajes de texto entrantes mediante la API dentro de la conversación iniciada por el usuario. No interpreta nombres de perfil ni identificadores sin número como autorización para consultar reportes o pases. Si un webhook se repite, la respuesta no vuelve a enviarse; los resultados inciertos requieren revisión. Las bajas se comparten entre ambos proveedores.
+
+Documentación oficial: https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started · https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview · https://developers.facebook.com/docs/graph-api/webhooks/getting-started/
+
 El panel privado está en `https://paola-edgar.vercel.app/bot` y usa la clave de recepción existente. Permite probar consultas con datos reales y revisar los pases antes del envío. El bot no envía mensajes al desplegarlo.
 
 ## Configuración pendiente en Twilio

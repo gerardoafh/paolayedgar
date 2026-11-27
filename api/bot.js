@@ -1,7 +1,9 @@
 import { neon } from '@neondatabase/serverless';
 import { autorizarRecepcion } from '../lib/recepcion.js';
 import { leerEnvios,normalizarTelefono } from '../lib/envios.js';
-import { entornoBot,configuracionBot,prepararBot,claveEnvio,huellaLote,mensajePaseBot,responderBot,enviarPaseTwilio } from '../lib/bot-boda.js';
+import { contenidoBot,entornoBot,configuracionBot,prepararBot,claveEnvio,huellaLote,mensajePaseBot,responderBot,enviarPaseTwilio } from '../lib/bot-boda.js';
+
+import { enviarPaseMeta } from '../lib/bot-meta.js';
 
 export const config={maxDuration:60};
 export default async function handler(req,res) {
@@ -15,16 +17,19 @@ export default async function handler(req,res) {
     if(body.accion==='configurar') {
       const numero=normalizarTelefono(body.numero),novia=normalizarTelefono(body.novia);
       if(!numero||!novia||numero===novia)return res.status(400).json({error:'Indica dos números válidos distintos.'});
-      await sql`INSERT INTO bot_whatsapp_config(id,numero,admins) VALUES(1,${numero},${JSON.stringify([novia])}::jsonb) ON CONFLICT(id) DO UPDATE SET numero=EXCLUDED.numero,admins=EXCLUDED.admins`;
+      const proveedor=body.proveedor||'twilio';
+      if(!['meta','twilio'].includes(proveedor))return res.status(400).json({error:'Proveedor inválido.'});
+      await sql`INSERT INTO bot_whatsapp_config(id,numero,admins,proveedor) VALUES(1,${numero},${JSON.stringify([novia])}::jsonb,${proveedor}) ON CONFLICT(id) DO UPDATE SET numero=EXCLUDED.numero,admins=EXCLUDED.admins,proveedor=EXCLUDED.proveedor`;
     }
     const env=await entornoBot(sql),conexion=configuracionBot(env),{cola}=await leerEnvios(sql);
+    const contenido=contenidoBot(env);
     const [envios,bajas]=await Promise.all([sql`SELECT clave,estado,error FROM bot_whatsapp_envios`,sql`SELECT telefono FROM bot_whatsapp_bajas`]);
     const porClave=new Map(envios.map(e=>[e.clave,e]));
     const grupos=cola.map(g=>{
-      const envio=porClave.get(claveEnvio(g,process.env.TWILIO_CONTENT_SID||'')),baja=bajas.some(b=>b.telefono===g.telefono);
+      const envio=porClave.get(claveEnvio(g,contenido)),baja=bajas.some(b=>b.telefono===g.telefono);
       return {...g,estadoBot:baja?'baja':envio?.estado||'sin_enviar',errorBot:envio?.error||'',puedeEnviar:g.listo&&!baja&&!envio};
     });
-    if(['estado','configurar'].includes(body.accion))return res.json({ok:true,conexion:{listo:conexion.listo,numero:conexion.numero,faltan:conexion.faltan},grupos});
+    if(['estado','configurar'].includes(body.accion))return res.json({ok:true,conexion:{listo:conexion.listo,proveedor:conexion.proveedor,numero:conexion.numero,faltan:conexion.faltan},grupos});
     if(body.accion==='consulta') {
       // El simulador usa la autenticación del panel; nunca acepta un teléfono de administrador del cliente.
       const numero=conexion.admins[0]||'528100000000';
@@ -36,26 +41,26 @@ export default async function handler(req,res) {
     if(!Array.isArray(body.ids)||!body.ids.length||body.ids.length>150||new Set(body.ids).size!==body.ids.length)return res.status(400).json({error:'Selecciona los grupos destinatarios.'});
     const seleccion=body.ids.map(id=>grupos.find(g=>g.id===id));
     if(seleccion.some(g=>!g||!g.listo||g.estadoBot==='baja'))return res.status(409).json({error:'Hay un grupo sin pase, sin teléfono o dado de baja. Actualiza la selección.'});
-    const huella=huellaLote(seleccion,process.env.TWILIO_CONTENT_SID||'');
+    const huella=huellaLote(seleccion,contenido);
     if(body.accion==='previsualizar')return res.json({ok:true,huella,total:seleccion.length,grupos:seleccion.map(g=>({id:g.id,nombre:g.principal,telefono:g.telefono,mensaje:mensajePaseBot(g),estado:g.estadoBot}))});
     if(!conexion.listo)return res.status(409).json({error:'Falta conectar el número y la plantilla de WhatsApp.'});
     if(body.consentimiento!==true||body.huella!==huella)return res.status(409).json({error:'Revisa nuevamente los destinatarios, sus pases y la autorización para recibir el mensaje.'});
     const pendientes=seleccion.filter(g=>g.puedeEnviar),procesados=[];
     for(const grupo of pendientes.slice(0,3)) {
-      const clave=claveEnvio(grupo,process.env.TWILIO_CONTENT_SID);
+      const clave=claveEnvio(grupo,contenido);
       const rows=await sql`INSERT INTO bot_whatsapp_envios(clave,grupo_id,telefono,estado)
         SELECT ${clave},${grupo.id},${grupo.telefono},'enviando' WHERE NOT EXISTS(SELECT 1 FROM bot_whatsapp_bajas WHERE telefono=${grupo.telefono})
         ON CONFLICT(clave) DO NOTHING RETURNING clave`;
       if(!rows.length)continue;
       try {
-        const sid=await enviarPaseTwilio(grupo,env);
+        const sid=await (conexion.proveedor==='meta'?enviarPaseMeta:enviarPaseTwilio)(grupo,env);
         await sql`UPDATE bot_whatsapp_envios SET sid=${sid},
           estado=COALESCE((SELECT estado FROM bot_whatsapp_estados WHERE sid=${sid}),'aceptado'),
           error=(SELECT error FROM bot_whatsapp_estados WHERE sid=${sid}),actualizado=NOW() WHERE clave=${clave}`;
         procesados.push({id:grupo.id,estado:'aceptado'});
       }catch(error){
         const estado=error.rechazado?'error':'verificar';
-        await sql`UPDATE bot_whatsapp_envios SET estado=${estado},error=${error.rechazado?error.message:'Comprueba este envío en Twilio antes de reenviar.'},actualizado=NOW() WHERE clave=${clave}`;
+        await sql`UPDATE bot_whatsapp_envios SET estado=${estado},error=${error.rechazado?error.message:'Comprueba este envío con el proveedor antes de reenviar.'},actualizado=NOW() WHERE clave=${clave}`;
         procesados.push({id:grupo.id,estado});
       }
     }
