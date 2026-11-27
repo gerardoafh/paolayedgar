@@ -4,6 +4,9 @@ const nombresEstado={sin_enviar:'Sin enviar',aceptado:'Aceptado por WhatsApp',en
 async function api(body){const r=await fetch('/api/bot',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+clave},body:JSON.stringify(body),signal:AbortSignal.timeout(55000)});const d=await r.json();if(r.status===401)salir();if(!r.ok)throw Error(d.error||'No pudimos consultar el bot.');return d;}
 function invalidar(){previa=null;$('previa-bot').hidden=true;$('consentimiento-bot').checked=false;$('enviar-bot').disabled=true;}
 function dibujar(){
+  const automatico=datos.automatico,estadosAuto={esperando_aprobacion:'Esperando aprobación de Meta',enviando:'Procesando pases',completado:'Lote procesado',requiere_revision:'Detenido: requiere revisión',desactivado:'Desactivado'};
+  $('automatico-bot').textContent=automatico?`${estadosAuto[automatico.estado]||automatico.estado}. ${automatico.procesados}/${automatico.total} procesados · ${automatico.entregados} entregados · ${automatico.omitidos} omitidos · ${automatico.errores} con error. ${automatico.error||''} Última revisión: ${automatico.ultima_revision?new Date(automatico.ultima_revision).toLocaleString('es-MX',{timeZone:'America/Mexico_City'}):'pendiente del primer ciclo del servidor'}.`:'No hay un lote programado.';
+  $('pausar-automatico-bot').hidden=!automatico||!['esperando_aprobacion','enviando'].includes(automatico.estado);
   const meta=datos.conexion.proveedor==='meta';
   $('abrir-proveedor-bot').href=meta?'https://developers.facebook.com/apps/':'https://www.twilio.com/try-twilio';
   $('abrir-proveedor-bot').textContent=meta?'Abrir Meta for Developers':'Abrir Twilio';
@@ -37,3 +40,7 @@ $('enviar-bot').addEventListener('click',async()=>{
 });
 $('detener-bot').addEventListener('click',()=>{detener=true;$('resultado-bot').textContent='Se detendrá al terminar los envíos que ya están en proceso.';});
 $('salir-bot').addEventListener('click',()=>{if(enviando){detener=true;$('estado-bot').textContent='Detén el envío antes de cerrar sesión.';return;}salir();});
+$('pausar-automatico-bot').addEventListener('click',async()=>{
+  if(!confirm('¿Detener el lote automático? Los mensajes que WhatsApp ya aceptó no se pueden retirar.'))return;
+  try{await api({accion:'cancelar_automatico'});await cargar();}catch(e){$('estado-bot').textContent=e.message;}
+});

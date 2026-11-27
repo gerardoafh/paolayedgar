@@ -1,0 +1,43 @@
+// Pruebas de base de datos con transporte simulado. Nunca envía WhatsApp real.
+import { PGlite } from '@electric-sql/pglite';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { prepararBot,contenidoBot } from '../lib/bot-boda.js';
+import { prepararAutomatico,armarAutomatico,ejecutarAutomatico,resumenAutomatico } from '../lib/bot-automatico.js';
+import cron from '../api/bot-programado.js';
+const db=new PGlite();
+const sql=(s,...v)=>{const text=s.reduce((a,p,i)=>a+p+(i<v.length?'$'+(i+1):''),'');return db.query(text,v).then(r=>r.rows);};
+const env={WHATSAPP_PROVEEDOR:'meta',WHATSAPP_BOT_NUMERO:'8188888888',WHATSAPP_ADMIN_NUMEROS:'8111111111',META_WHATSAPP_TOKEN:'prueba',META_APP_SECRET:'prueba',META_VERIFY_TOKEN:'prueba',META_PHONE_NUMBER_ID:'123456789',META_WABA_ID:'987654321',META_TEMPLATE_NAME:'pase_boda',META_TEMPLATE_LANGUAGE:'es_MX'};
+const grupo=()=>({id:randomUUID(),principal:'Grupo de prueba',integrantes:['Grupo de prueba'],cantidad:2,telefono:'528122222222',mesas:'Mesa 01',listo:true,url:'https://paola-edgar.vercel.app/pase-grupo#'+'a'.repeat(64)});
+let llamadas=0,estado='PENDING',grupos=[];
+const opciones={env,consultarPlantilla:async()=>({estado,aprobada:estado==='APPROVED'}),leerGrupos:async()=>({cola:grupos})};
+globalThis.fetch=async()=>{llamadas++;return {ok:true,json:async()=>({messages:[{id:'wamid.auto'+llamadas}]})};};
+const armar=async lote=>{grupos=lote;assert(await armarAutomatico(sql,lote,contenidoBot(env)));};
+try {
+  let code=0;const res={setHeader(){},status(n){code=n;return this;},end(){}};
+  await cron({method:'POST',headers:{}},res);assert.equal(code,401);
+  await prepararBot(sql);await prepararAutomatico(sql);
+  await armar([grupo(),grupo()]);
+  assert(!await armarAutomatico(sql,[grupo()],contenidoBot(env)));
+  assert.equal((await ejecutarAutomatico(sql,opciones)).estado,'esperando_aprobacion');assert.equal(llamadas,0);
+  estado='APPROVED';
+  assert.equal((await ejecutarAutomatico(sql,{...opciones,presupuestoMs:0})).estado,'enviando');assert.equal(llamadas,0);
+  const completado=await ejecutarAutomatico(sql,opciones);assert.equal(completado.estado,'completado');assert.equal(completado.procesados,2);assert.equal(llamadas,2);
+  assert.equal((await ejecutarAutomatico(sql,opciones)).estado,'sin_trabajo');assert.equal(llamadas,2);
+  await armar([grupo()]);grupos=[{...grupos[0],mesas:'Mesa 02'}];
+  assert.equal((await ejecutarAutomatico(sql,opciones)).estado,'requiere_revision');assert.equal(llamadas,2);
+  await armar([grupo()]);await sql`INSERT INTO bot_whatsapp_bajas(telefono) VALUES('528122222222')`;
+  const omitido=await ejecutarAutomatico(sql,opciones);assert.equal(omitido.estado,'completado');assert.equal(omitido.omitidos,1);assert.equal(llamadas,2);
+  await sql`DELETE FROM bot_whatsapp_bajas`;await armar([grupo()]);
+  globalThis.fetch=async()=>{llamadas++;throw Error('respuesta incierta');};
+  assert.equal((await ejecutarAutomatico(sql,opciones)).estado,'requiere_revision');assert.equal(llamadas,3);
+  assert.equal((await resumenAutomatico(sql)).errores,1);
+  await ejecutarAutomatico(sql,opciones);assert.equal(llamadas,3);
+  globalThis.fetch=async()=>{llamadas++;return {ok:true,json:async()=>({messages:[{id:'wamid.auto'+llamadas}]})};};
+  await armar([grupo(),grupo()]);
+  await Promise.all([ejecutarAutomatico(sql,opciones),ejecutarAutomatico(sql,opciones)]);assert.equal(llamadas,5);assert.equal((await resumenAutomatico(sql)).estado,'completado');
+  await armar([grupo(),grupo()]);
+  globalThis.fetch=async()=>{llamadas++;await sql`UPDATE bot_whatsapp_automatico SET estado='desactivado' WHERE id=1`;return {ok:true,json:async()=>({messages:[{id:'wamid.auto'+llamadas}]})};};
+  assert.equal((await ejecutarAutomatico(sql,opciones)).estado,'desactivado');assert.equal(llamadas,6);
+  console.log('Automático: espera aprobación, selección fija, bloqueo de concurrencia, reanudación, bajas, cancelación y resultados inciertos: OK. Ningún WhatsApp real enviado.');
+}finally{await db.close();}

@@ -1,4 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "schedules": {
+    "pases-boda": {
+      "schedule": "7,22,37,52 * * * *",
+      "jitter": 15,
+      "path": "/api/bot-programado",
+      "requestMethod": "POST"
+    }
+  }
 }

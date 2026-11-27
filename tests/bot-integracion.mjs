@@ -66,6 +66,17 @@ try{
  await eventoMeta(payload({...mensaje,id:'wamid.novia-mx',from:'5218111111111',text:{body:'CONFIRMADOS'}}));assert(textos.at(-1).text.body.includes('Confirmados: 2'));assert.equal(textos.at(-1).to,'5218111111111');
  const entregado=payload(mensaje);const valor=entregado.entry[0].changes[0].value;delete valor.messages;valor.statuses=[{id:'wamid.salida1',status:'delivered'}];await eventoMeta(entregado);valor.statuses[0].status='sent';await eventoMeta(entregado);
  assert.equal((await sql`SELECT estado FROM bot_whatsapp_envios WHERE sid='wamid.salida1'`)[0].estado,'entregado');
+ const nuevo={...datos,id:randomUUID(),nombres:['Nuevo grupo automático'],telefono:'528133333333'};
+ await guardarConfirmacion(sql,nuevo);await generarPases(sql,nuevo);await actualizarMesas(sql);
+ await sql`INSERT INTO directorio_envios_boda(fuente_id,datos) VALUES('auto',${JSON.stringify({fuenteId:'auto',nombre:nuevo.nombres[0],titular:true,telefono:nuevo.telefono,fila:2})}::jsonb)`;
+ const programacion=(await call({accion:'previsualizar',ids:[nuevo.id]})).data;
+ assert.equal((await call({accion:'armar_automatico',ids:[nuevo.id],huella:programacion.huella,consentimiento:true})).code,409);
+ process.env.CRON_SECRET='secreto-scheduler-prueba';
+ assert.equal((await call({accion:'armar_automatico',ids:[nuevo.id],huella:'invalida',consentimiento:true})).code,409);
+ const armado=await call({accion:'armar_automatico',ids:[nuevo.id],huella:programacion.huella,consentimiento:true});
+ assert.equal(armado.code,200,JSON.stringify(armado.data));assert.equal(armado.data.automatico.total,1);
+ assert.equal((await call({accion:'armar_automatico',ids:[nuevo.id],huella:programacion.huella,consentimiento:true})).code,409);
+ assert.equal((await call({accion:'cancelar_automatico'})).data.automatico.estado,'desactivado');
  console.log('Meta integrada: plantilla, desafío GET, firma JSON, aislamiento por cuenta y número, respuesta única, reportes privados y estados: OK.');
  console.log('Bot integrado: envío único, consentimiento, firmas, recuperación propia, reportes privados, estados ordenados y bajas: OK. Ningún WhatsApp real enviado.');
 }finally{await db.close();}
