@@ -1,9 +1,26 @@
 import { neon } from '@neondatabase/serverless';
+import { waitUntil } from '@vercel/functions';
 import { leerEnvios } from '../lib/envios.js';
 import { entornoBot,prepararBot,responderBot,numeroWhatsApp } from '../lib/bot-boda.js';
 import { validarFirmaMeta,verificarMeta,enviarMensajeMeta,guardarEstadoMeta } from '../lib/bot-meta.js';
+import { responderComandoFotos } from '../lib/fotos-boda.js';
 
-export const config={api:{bodyParser:false},maxDuration:60};
+export const config={api:{bodyParser:false},maxDuration:300};
+
+async function ejecutarComandoFotos(sql, message, comando, env) {
+  let respuesta;
+  try {
+    respuesta = await responderComandoFotos(sql, comando, env);
+  } catch {
+    respuesta = 'El envío de fotos requiere revisión. Puedes repetir el comando para continuar con los pendientes.';
+  }
+  try {
+    await enviarMensajeMeta(message.from, { type: 'text', text: { body: respuesta, preview_url: false } }, env);
+    await sql`UPDATE bot_whatsapp_recibidos SET respuesta=${respuesta},estado='completado' WHERE sid=${message.id}`;
+  } catch (error) {
+    await sql`UPDATE bot_whatsapp_recibidos SET respuesta=${respuesta},estado=${error.rechazado?'error':'verificar'} WHERE sid=${message.id}`;
+  }
+}
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   if(req.method==='GET') {
@@ -32,6 +49,14 @@ export default async function handler(req,res) {
         // No se autoriza por nombre de perfil o por BSUID: solo teléfono verificable del remitente.
         const numero=numeroWhatsApp(message.from);
         if(!numero||!/^\d{10,15}$/.test(message.from)||message.type!=='text'||typeof message.text?.body!=='string'||typeof message.id!=='string'||!message.id.startsWith('wamid.')||message.id.length>512)continue;
+        const comando = message.text.body.trim().replace(/\s+/g, ' ').toUpperCase();
+        if (numero === numeroWhatsApp(env.WHATSAPP_FOTOS_ADMIN) &&
+            (comando === 'ESTADO FOTOS' || comando === 'ENVIAR FOTOS')) {
+          const claimed = await sql`INSERT INTO bot_whatsapp_recibidos(sid,respuesta,estado)
+            VALUES(${message.id},'', 'procesando') ON CONFLICT(sid) DO NOTHING RETURNING sid`;
+          if (claimed.length) waitUntil(ejecutarComandoFotos(sql, message, comando, env));
+          continue;
+        }
         cola ||= (await leerEnvios(sql)).cola;
         const respuesta=await responderBot(sql,message.text.body.slice(0,500),numero,cola,env);
         const claimed=await sql`INSERT INTO bot_whatsapp_recibidos(sid,respuesta,estado) VALUES(${message.id},${respuesta},'procesando') ON CONFLICT(sid) DO NOTHING RETURNING sid`;
