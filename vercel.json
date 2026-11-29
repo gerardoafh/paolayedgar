@@ -2,10 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "schedules": {
-    "pases-boda": {
-      "schedule": "7,22,37,52 * * * *",
-      "jitter": 15,
-      "path": "/api/bot-programado",
+    "fotos-boda": {
+      "schedule": "0 18 29 11 *",
+      "timezone": "America/Mexico_City",
+      "path": "/api/fotos-programadas",
       "requestMethod": "POST"
     }
   }
